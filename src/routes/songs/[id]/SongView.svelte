@@ -50,7 +50,7 @@
 	});
 	$effect(() => {
 		// Reset stale duration when the audio source changes.
-		audioId;
+		void audioId;
 		if (player.audio) {
 			player.audioDuration = 0;
 			player.audio.load();

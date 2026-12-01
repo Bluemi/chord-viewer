@@ -29,7 +29,7 @@ Use HTTPS if it's reachable from the internet, because the session cookie is sti
 
 - **Edit**: click a chord or lyric row to type. The chord row types in overwrite mode, so chords keep their columns.
   `Enter` splits a line, `Backspace` at the start of a line joins it with the previous one, and `↑`/`↓` move between rows.
-  A line that gets too long wraps into a new line pair on its own. Changes auto-save. Undo with `Ctrl+Z`, redo with `Ctrl+Shift+Z` or `Ctrl+Y`.
+  A line that gets too long wraps into a new line pair on its own. Select lyrics and use the format bar to make them bold, underlined, struck through, or change their font/background color. Changes auto-save. Undo with `Ctrl+Z`, redo with `Ctrl+Shift+Z` or `Ctrl+Y`.
 - **Sync** (in edit mode): playback starts from 0. Press `Space` at each chord change, `Backspace` to undo the last tap, and `Esc` to stop.
 - **Play**: highlights the current chord and its lyric segment, and scrolls along if "Follow" is on. `Space` toggles play/pause, and the progress bar seeks.
 - **Status**: each song has a status dropdown (overview, setlist builder and edit mode). The options come from `statuses` in `config.json`. Changing a status does not move the song in the "last edited" order.

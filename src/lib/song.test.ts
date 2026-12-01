@@ -3,10 +3,14 @@ import { createHash, createHmac } from 'node:crypto';
 import {
 	activeChordIndex,
 	adjustSync,
+	applyFormat,
 	breakColumn,
+	breakFormats,
 	chordTokens,
 	sectionHue,
 	sectionHues,
+	textRuns,
+	transformFormats,
 	wrapLine
 } from './song';
 import { loginProof } from './sha256';
@@ -69,6 +73,53 @@ describe('adjustSync', () => {
 	it('keeps later timestamps when not playing', () => {
 		expect(adjustSync(tk(['C   G']), tk(['C D G']), [1, 3], null)).toEqual([1, 1, 3]);
 		expect(adjustSync(tk(['C']), tk(['C D']), [1], null)).toEqual([1]);
+	});
+});
+
+describe('formatting', () => {
+	it('splits ranges when applying a style', () => {
+		const f = applyFormat([], 2, 5, { bold: true });
+		expect(f).toEqual([{ start: 2, end: 5, bold: true }]);
+		expect(applyFormat(f, 3, 4, { underline: true })).toEqual([
+			{ start: 2, end: 3, bold: true },
+			{ start: 3, end: 4, bold: true, underline: true },
+			{ start: 4, end: 5, bold: true }
+		]);
+	});
+
+	it('can remove a style from part of a range', () => {
+		expect(applyFormat([{ start: 0, end: 5, bold: true }], 1, 3, { bold: false })).toEqual([
+			{ start: 0, end: 1, bold: true },
+			{ start: 3, end: 5, bold: true }
+		]);
+	});
+
+	it('keeps formatting attached across insertions and deletions', () => {
+		expect(transformFormats([{ start: 0, end: 5, bold: true }], 'hello', 'heXllo')).toEqual([
+			{ start: 0, end: 6, bold: true }
+		]);
+		expect(transformFormats([{ start: 0, end: 5, bold: true }], 'hello', 'helo')).toEqual([
+			{ start: 0, end: 4, bold: true }
+		]);
+	});
+
+	it('splits formatting at a line break', () => {
+		const { left, right } = breakFormats([{ start: 0, end: 5, bold: true }], 2);
+		expect(left).toEqual([{ start: 0, end: 2, bold: true }]);
+		expect(right).toEqual([{ start: 0, end: 3, bold: true }]);
+	});
+
+	it('produces styled runs and highlights', () => {
+		const runs = textRuns('abcde', [{ start: 1, end: 4, underline: true }], 0, {
+			start: 2,
+			end: 5
+		});
+		expect(runs.map((r) => [r.s, !!r.underline, !!r.highlight])).toEqual([
+			['a', false, false],
+			['b', true, false],
+			['cd', true, true],
+			['e', false, true]
+		]);
 	});
 });
 

@@ -1,5 +1,12 @@
 <script lang="ts">
-	import { chordTokens, sectionHues, wrapLine, type Line } from '#lib/song.ts';
+	import {
+		chordTokens,
+		sectionHues,
+		textRuns,
+		wrapLine,
+		type Line,
+		type TextRun
+	} from '#lib/song.ts';
 
 	let {
 		lines,
@@ -37,17 +44,16 @@
 		}));
 	}
 
-	function textParts(lineIdx: number, start: number, text: string) {
+	function highlightFor(lineIdx: number) {
 		const r = activeRange;
-		if (!r || r.line !== lineIdx) return [{ s: text, hl: false }];
-		const a = Math.max(0, r.start - start);
-		const b = Math.max(0, Math.min(text.length, r.end - start));
-		if (a >= text.length || b <= a) return [{ s: text, hl: false }];
-		return [
-			{ s: text.slice(0, a), hl: false },
-			{ s: text.slice(a, b), hl: true },
-			{ s: text.slice(b), hl: false }
-		];
+		return r && r.line === lineIdx ? { start: r.start, end: r.end } : null;
+	}
+
+	function decoration(run: TextRun) {
+		const parts: string[] = [];
+		if (run.underline) parts.push('underline');
+		if (run.strike) parts.push('line-through');
+		return parts.length ? parts.join(' ') : undefined;
 	}
 </script>
 
@@ -82,8 +88,14 @@
 							{/each}
 						</div>
 						<div class="text">
-							{#each textParts(i, seg.start, seg.text) as p, k (k)}
-								{#if p.hl}<mark>{p.s}</mark>{:else}<span>{p.s}</span>{/if}
+							{#each textRuns(seg.text, line.format, seg.start, highlightFor(i)) as p, k (k)}
+								<span
+									class:hl={p.highlight}
+									style:font-weight={p.bold ? 700 : undefined}
+									style:text-decoration={decoration(p)}
+									style:color={p.highlight ? undefined : p.color}
+									style:background-color={p.highlight ? undefined : p.background}>{p.s}</span
+								>
 							{/each}
 						</div>
 					</div>
@@ -164,7 +176,7 @@
 	.text > * {
 		white-space: pre;
 	}
-	mark {
+	.text .hl {
 		background: var(--hl);
 		color: inherit;
 		border-radius: 3px;
