@@ -16,78 +16,29 @@ export class Player {
 	#startedAt = 0;
 
 	get duration() {
-		if (!this.audio) return this.virtualDuration;
-		if (this.audioDuration > 0) return this.audioDuration;
-		const d = this.audio.duration;
-		return Number.isFinite(d) && d > 0 ? d : 0;
+		return this.audio ? this.audioDuration : this.virtualDuration;
 	}
-
-	#probeCleanup: (() => void) | null = null;
 
 	attach(el: HTMLAudioElement | null) {
 		this.pause();
-		this.#probeCleanup?.();
-		this.#probeCleanup = null;
 		if (this.audio) {
 			this.audio.onloadedmetadata = null;
 			this.audio.ondurationchange = null;
-			this.audio.onloadeddata = null;
-			this.audio.oncanplay = null;
-			this.audio.onplaying = null;
-			this.audio.ontimeupdate = null;
 			this.audio.onended = null;
 		}
 		this.audio = el;
 		this.audioDuration = 0;
-		if (el) {
-			let probing = false;
-			const readDuration = () => {
-				const d = el.duration;
-				if (Number.isFinite(d) && d > 0) {
-					this.audioDuration = d;
-					return true;
-				}
-				return false;
-			};
-			const setDuration = () => {
-				if (readDuration()) return;
-				const d = el.duration;
-				if (d === Infinity && !probing && !this.playing && el.currentTime === 0) {
-					probing = true;
-					const prev = el.preload;
-					const onSeeked = () => {
-						el.removeEventListener('seeked', onSeeked);
-						this.#probeCleanup = null;
-						readDuration();
-						try {
-							el.currentTime = 0;
-						} catch {}
-						el.preload = prev;
-						probing = false;
-					};
-					this.#probeCleanup = () => {
-						el.removeEventListener('seeked', onSeeked);
-						probing = false;
-					};
-					el.addEventListener('seeked', onSeeked);
-					try {
-						el.preload = 'auto';
-						el.currentTime = 1e101;
-					} catch {
-						onSeeked();
-					}
-				}
-			};
-			el.onloadedmetadata = setDuration;
-			el.ondurationchange = setDuration;
-			el.onloadeddata = setDuration;
-			el.oncanplay = setDuration;
-			el.onplaying = setDuration;
-			el.ontimeupdate = readDuration;
-			el.onended = () => this.#ended();
-			if (el.readyState >= 1) setDuration();
-			else if (el.src) el.load();
-		}
+		if (!el) return;
+
+		const readDuration = () => {
+			const d = el.duration;
+			if (Number.isFinite(d) && d > 0) this.audioDuration = d;
+		};
+
+		el.onloadedmetadata = readDuration;
+		el.ondurationchange = readDuration;
+		el.onended = () => this.#ended();
+		readDuration();
 	}
 
 	async play() {
@@ -151,15 +102,9 @@ export class Player {
 
 	destroy() {
 		this.pause();
-		this.#probeCleanup?.();
-		this.#probeCleanup = null;
 		if (this.audio) {
 			this.audio.onloadedmetadata = null;
 			this.audio.ondurationchange = null;
-			this.audio.onloadeddata = null;
-			this.audio.oncanplay = null;
-			this.audio.onplaying = null;
-			this.audio.ontimeupdate = null;
 			this.audio.onended = null;
 		}
 	}
