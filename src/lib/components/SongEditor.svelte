@@ -115,9 +115,13 @@
 			focusAt(i, row, c);
 			onchange();
 		} else if (row === 'chords' && e.key === 'Backspace' && noSel && c > 0 && !mod) {
-			// Overwrite with a space so chords to the right keep their position.
+			// Remove the character before the cursor and shift following chords left
 			e.preventDefault();
-			update(i, row, v.slice(0, c - 1) + ' ' + v.slice(c), c - 1);
+			update(i, row, v.slice(0, c - 1) + v.slice(c), c - 1);
+		} else if (row === 'chords' && e.key === ' ' && noSel && !mod) {
+			// Insert space and shift following chords right
+			e.preventDefault();
+			update(i, row, v.slice(0, c) + ' ' + v.slice(c), c + 1);
 		} else if (row === 'chords' && e.key.length === 1 && noSel && !mod) {
 			// Overwrite mode for chords: typing replaces spaces instead of shifting chords right.
 			e.preventDefault();
