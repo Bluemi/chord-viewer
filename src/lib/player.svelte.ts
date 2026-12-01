@@ -11,28 +11,89 @@ export class Player {
 	extendable = false;
 	onended: (() => void) | null = null;
 
-	audio: HTMLAudioElement | null = null;
+	audio = $state.raw<HTMLAudioElement | null>(null);
 	#raf = 0;
 	#startedAt = 0;
 
 	get duration() {
-		return this.audio ? this.audioDuration : this.virtualDuration;
+		if (!this.audio) return this.virtualDuration;
+		if (this.audioDuration > 0) return this.audioDuration;
+		const d = this.audio.duration;
+		return Number.isFinite(d) && d > 0 ? d : 0;
 	}
+
+	#probeCleanup: (() => void) | null = null;
 
 	attach(el: HTMLAudioElement | null) {
 		this.pause();
+		this.#probeCleanup?.();
+		this.#probeCleanup = null;
+		if (this.audio) {
+			this.audio.onloadedmetadata = null;
+			this.audio.ondurationchange = null;
+			this.audio.onloadeddata = null;
+			this.audio.oncanplay = null;
+			this.audio.onplaying = null;
+			this.audio.ontimeupdate = null;
+			this.audio.onended = null;
+		}
 		this.audio = el;
+		this.audioDuration = 0;
 		if (el) {
-			el.onloadedmetadata = () => (this.audioDuration = el.duration || 0);
+			let probing = false;
+			const readDuration = () => {
+				const d = el.duration;
+				if (Number.isFinite(d) && d > 0) {
+					this.audioDuration = d;
+					return true;
+				}
+				return false;
+			};
+			const setDuration = () => {
+				if (readDuration()) return;
+				const d = el.duration;
+				if (d === Infinity && !probing && !this.playing && el.currentTime === 0) {
+					probing = true;
+					const prev = el.preload;
+					const onSeeked = () => {
+						el.removeEventListener('seeked', onSeeked);
+						this.#probeCleanup = null;
+						readDuration();
+						try {
+							el.currentTime = 0;
+						} catch {}
+						el.preload = prev;
+						probing = false;
+					};
+					this.#probeCleanup = () => {
+						el.removeEventListener('seeked', onSeeked);
+						probing = false;
+					};
+					el.addEventListener('seeked', onSeeked);
+					try {
+						el.preload = 'auto';
+						el.currentTime = 1e101;
+					} catch {
+						onSeeked();
+					}
+				}
+			};
+			el.onloadedmetadata = setDuration;
+			el.ondurationchange = setDuration;
+			el.onloadeddata = setDuration;
+			el.oncanplay = setDuration;
+			el.onplaying = setDuration;
+			el.ontimeupdate = readDuration;
 			el.onended = () => this.#ended();
-			if (el.readyState >= 1) this.audioDuration = el.duration || 0;
+			if (el.readyState >= 1) setDuration();
+			else if (el.src) el.load();
 		}
 	}
 
 	async play() {
 		if (this.playing) return;
 		if (this.audio) {
-			if (this.time >= this.duration - 0.05) this.seek(0);
+			if (this.duration > 0 && this.time >= this.duration - 0.05) this.seek(0);
 			try {
 				await this.audio.play();
 			} catch (e) {
@@ -40,7 +101,7 @@ export class Player {
 				return;
 			}
 		} else {
-			if (!this.extendable && this.time >= this.duration) this.time = 0;
+			if (!this.extendable && this.duration > 0 && this.time >= this.duration) this.time = 0;
 			this.#startedAt = performance.now() - this.time * 1000;
 		}
 		this.playing = true;
@@ -59,7 +120,8 @@ export class Player {
 	}
 
 	seek(t: number) {
-		t = Math.max(0, this.extendable && !this.audio ? t : Math.min(t, this.duration));
+		const max = this.extendable && !this.audio ? Infinity : this.duration;
+		t = Math.max(0, max > 0 ? Math.min(t, max) : t);
 		this.time = t;
 		if (this.audio) this.audio.currentTime = t;
 		else this.#startedAt = performance.now() - t * 1000;
@@ -89,8 +151,15 @@ export class Player {
 
 	destroy() {
 		this.pause();
+		this.#probeCleanup?.();
+		this.#probeCleanup = null;
 		if (this.audio) {
 			this.audio.onloadedmetadata = null;
+			this.audio.ondurationchange = null;
+			this.audio.onloadeddata = null;
+			this.audio.oncanplay = null;
+			this.audio.onplaying = null;
+			this.audio.ontimeupdate = null;
 			this.audio.onended = null;
 		}
 	}

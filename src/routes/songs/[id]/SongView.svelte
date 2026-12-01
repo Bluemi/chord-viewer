@@ -48,6 +48,14 @@
 	$effect(() => {
 		player.attach(audioEl);
 	});
+	$effect(() => {
+		// Reset stale duration when the audio source changes.
+		audioId;
+		if (player.audio) {
+			player.audioDuration = 0;
+			player.audio.load();
+		}
+	});
 
 	// ---- layout: number of monospace columns that fit ----
 	let sheetWidth = $state(800);
